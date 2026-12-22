@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Advik logo">
+  <rect width="512" height="512" rx="116" fill="#0F6B5E"/>
+  <path d="M256 96L396 380H328L256 226L184 380H116L256 96Z" fill="#F7F5F2"/>
+  <circle cx="256" cy="340" r="32" fill="#E09145"/>
+</svg>

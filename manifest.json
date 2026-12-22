@@ -1,0 +1,19 @@
+{
+  "name": "Advik — Personal Self-Extending AI Agent",
+  "short_name": "Advik",
+  "description": "A private, local-LLM personal AI agent that builds new capabilities on demand.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#141312",
+  "theme_color": "#0F6B5E",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
