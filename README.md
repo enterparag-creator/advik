@@ -1,62 +1,51 @@
 # Advik — Self-Extending Local-LLM Personal AI Agent
 
-**Advik** is a private, self-extending personal AI agent built for your **laptop** (local LLM host) and **Android phone** (native APK or installable PWA). Ask it to build any capability — trackers, checklists, calculators, notes, or timers — and Advik turns it into a live, reusable mini-app stored locally on your device.
+**Advik** is a private, self-extending personal AI agent that runs **directly on your Android phone** (built-in `llama.cpp` engine — no laptop, Mac, LM Studio, or Termux needed) and also works with a **double-click on macOS**.
+
+Ask Advik to build any capability — trackers, checklists, calculators, notes, or timers — and it turns your request into a live, reusable mini-app stored locally on your device.
 
 ---
 
-## Downloads
+## Downloads (v2.0.0)
 
-Download directly from GitHub (or the **[v1.0.0 Release](https://github.com/enterparag-creator/advik/releases/tag/v1.0.0)**):
-- **[`Advik.apk`](https://github.com/enterparag-creator/advik/raw/main/dist/Advik.apk)** — 54 KB signed Android APK (Android 7.0+ / `minSdk 24`, `targetSdk 34`) with a native zero-CORS HTTP bridge, Share sheet backup export, file picker import, voice input, vibration, and hardware Back navigation.
-- **[`advik.zip`](https://github.com/enterparag-creator/advik/raw/main/dist/advik.zip)** — Standalone web PWA + laptop proxy server bundle.
-
----
-
-## Option 1: Android APK + Laptop Local LLM *(Recommended)*
-
-1. **Install `Advik.apk`** on your Android phone (allow *"Install unknown apps"* if prompted).
-2. **Start a local LLM on your laptop** and let it accept LAN / Tailscale connections:
-   - **Ollama:**
-     ```bash
-     ollama pull qwen2.5:7b
-     OLLAMA_HOST=0.0.0.0 ollama serve
-     ```
-     *(Lighter laptops: `qwen2.5:3b` or `gemma3:4b`. Stronger GPUs: `qwen2.5:14b` or `llama3.1:8b`.)*
-   - **LM Studio:** Load a model, start the Local Server on port `1234`, and enable network/LAN access.
-   - **`llama.cpp`:** `llama-server -m your-model.gguf --host 0.0.0.0 --port 8080`
-3. Open **Advik → Settings**, set **Base URL** to `http://<your-laptop-ip>:11434/v1` (or your [Tailscale](https://tailscale.com/) IP to use Advik from anywhere over mobile data), and tap **Test & Detect Models**.
-
-> Because `Advik.apk` includes a native Android HTTP bridge (`AdvikNative.httpRequest`), it talks directly to Ollama/LM Studio over `http://` with **zero CORS errors**.
+Grab directly from GitHub (or the **[v2.0.0 Release](https://github.com/enterparag-creator/advik/releases/tag/v2.0.0)**):
+- **[`Advik.apk` (2.7 MB)](https://github.com/enterparag-creator/advik/raw/main/dist/Advik.apk)** — All-in-one Android APK (`arm64-v8a`, Android 7.0+) with **built-in `llama.cpp`**, one-tap `.gguf` model downloads, local `.gguf` import, zero-CORS laptop bridge, Share sheet export, voice input, vibration, and Back button navigation.
+- **[`advik.zip`](https://github.com/enterparag-creator/advik/raw/main/dist/advik.zip)** — Full laptop/Mac PWA + zero-dependency Python proxy + double-click macOS launchers.
 
 ---
 
-## Option 2: Laptop Server & Installable PWA (No APK needed)
+## 1. Standalone Android (No Laptop, No Termux, No LM Studio)
 
-No `pip install` or `npm install` required — Python 3 stdlib only.
+1. Download and install **[`Advik.apk`](https://github.com/enterparag-creator/advik/raw/main/dist/Advik.apk)** *(allow "Install unknown apps" if prompted)*.
+2. Open **Advik → Settings → On-Device Models (Built-In)**.
+3. Tap **Download** on a model that matches your phone's RAM (or tap **Import `.gguf` file** if you already have one):
+   - **Qwen 2.5 1.5B Instruct (`Q4_K_M`, 1.04 GB)** — fast, great for **6 GB+ RAM** phones
+   - **Qwen 2.5 3B Instruct (`Q4_K_M`, 1.96 GB)** — strongest capability JSON on **8 GB+ RAM** phones
+   - **SmolLM2 1.7B Instruct (`Q4_K_M`, 0.98 GB)** — lightweight & snappy
+4. Once downloaded, Advik loads it automatically in-app and remembers it across restarts. From then on, **just tap the Advik icon** — everything runs 100% offline inside one app.
 
-- **Linux / macOS:** `./start_advik.sh`
+*(Optional: You can still switch **Engine Mode** in Settings to connect to Ollama/LM Studio on a laptop or Mac over Wi-Fi or Tailscale whenever you want bigger 7B–14B models.)*
+
+---
+
+## 2. Double-Click Launch on macOS
+
+1. Clone or unzip **`advik.zip`** on your Mac (e.g., to `~/advik`).
+2. Run once in Terminal to clear macOS quarantine and put a shortcut on your Desktop:
+   ```bash
+   chmod +x mac/install_mac.sh && ./mac/install_mac.sh
+   ```
+3. From then on, just **double-click `Advik.command`** (or **`mac/Advik.app`**):
+   - Auto-starts Ollama if installed and not already running
+   - Starts Advik's local server & CORS proxy (`:8765`)
+   - Opens Advik in its own standalone app window
+
+---
+
+## 3. Linux / Windows
+
+- **Linux:** `./start_advik.sh`
 - **Windows:** Double-click `start_advik.bat`
-- **Custom LLM port (e.g., LM Studio) + optional PIN:**
-  ```bash
-  python3 server/advik_server.py --llm-url http://127.0.0.1:1234 --pin 482910
-  ```
-
-Open the printed **Android LAN** (or **Tailscale**) URL in Android Chrome → **Settings → Test & Detect Models** → menu (`⋮`) → **Add to Home screen**.
-
----
-
-## What Advik Can Build
-
-Just ask in **Chat**:
-- *"Create a habit tracker"*
-- *"Build an EMI calculator"*
-- *"Make a grocery checklist"*
-- *"Create a gym workout log"*
-- *"Build a meditation timer"*
-- *"Add a payment mode field to Daily Expenses"*
-- *"₹240 lunch"*, *"Add milk to groceries"*, or *"Note: call Rahul at 6pm"*
-
-When your laptop is asleep or unreachable, Advik automatically falls back to **Offline Builder** mode so you can still capture entries, use every installed mini-app, and synthesize declarative capabilities.
 
 ---
 
@@ -64,32 +53,26 @@ When your laptop is asleep or unreachable, Advik automatically falls back to **O
 
 ```text
 .
-├── index.html, styles.css, app.js   # Shared Advik app & declarative capability runtime
-├── manifest.json, sw.js, icon.svg   # PWA metadata & offline shell cache
-├── server/advik_server.py           # Zero-dependency laptop server & /llm/v1 CORS proxy
-├── start_advik.sh / start_advik.bat # One-click laptop launchers
-├── android/                         # Native Android WebView wrapper (no Gradle needed)
+├── index.html, styles.css, app.js        # Shared Advik app & declarative capability runtime
+├── manifest.json, sw.js, icon.svg        # PWA metadata & offline shell cache
+├── Advik.command                         # Double-clickable macOS launcher
+├── mac/Advik.app & mac/install_mac.sh    # macOS .app bundle & one-step setup
+├── server/advik_server.py                # Zero-dependency laptop server & /llm/v1 CORS proxy
+├── start_advik.sh / start_advik.bat      # Linux / Windows launchers
+├── android/                              # Native Android APK + JNI llama.cpp wrapper
 │   ├── AndroidManifest.xml
-│   ├── build_apk.sh                 # Reproducible aapt2 + javac + d8 + apksigner build
-│   ├── src/com/advik/agent/MainActivity.java
-│   └── res/                         # Colors, theme, and mdpi..xxxhdpi icons
-└── dist/                            # Pre-built Advik.apk & advik.zip
+│   ├── build_apk.sh
+│   ├── jni/CMakeLists.txt & advik_llama.cpp
+│   ├── src/com/advik/agent/AdvikLlama.java & MainActivity.java
+│   └── res/                              # Colors, theme, and mdpi..xxxhdpi icons
+└── dist/                                 # Pre-built Advik.apk (v2.0.0) & advik.zip
 ```
-
-## Rebuild the APK Yourself
-
-```bash
-chmod +x android/build_apk.sh
-./android/build_apk.sh
-```
-
-Output is written to `android/build/Advik.apk` (uses your `ANDROID_HOME` with `build-tools/35.0.0` and `platforms/android-35`, plus JDK 8+ and Python 3).
 
 ---
 
 ## Privacy & Security
 
-- **100% local data:** Capabilities, entries, memory notes, and chat history stay on your device (`localStorage`), with JSON Backup/Restore.
-- **No `eval()`:** Dynamic calculator formulas run inside a custom recursive-descent arithmetic parser (`+ - * / ^ pow round min max abs sqrt floor ceil`).
-- **Auto-repair retry:** Slightly malformed JSON from small local LLMs triggers one automatic repair turn.
-- **Note:** Keep the repo's `.gitignore` intact so local signing keystores (`*.jks`) are never committed.
+- **100% local data:** Capabilities, entries, memory notes, downloaded `.gguf` models, and chat history stay on your device.
+- **No `eval()`:** Dynamic calculator formulas run through a custom recursive-descent math parser (`+ - * / ^ pow round min max abs sqrt floor ceil`).
+- **Standard system deps only:** `libadvik_llama.so` statically links `llama.cpp` + `ggml` + `c++_static` with 16 KB page alignment (`-Wl,-z,max-page-size=16384`).
+- **No committed secrets:** Local signing keystores (`*.jks`) and build caches are ignored via `.gitignore`.

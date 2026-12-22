@@ -140,15 +140,38 @@
               </div>
             </div>
 
+            <div class="card" id="ondevice-card" style="display:none;">
+              <div class="flex-between">
+                <h2 class="card-title">On-Device Models (Built-In)</h2>
+                <span class="cap-badge" id="ondevice-badge">No model loaded</span>
+              </div>
+              <p class="card-desc">Run AI 100% inside Advik on your phone — no laptop, Mac, LM Studio, or Termux needed. Download once over Wi-Fi, then use offline anytime.</p>
+              <div id="ondevice-progress-wrap" style="display:none;margin-bottom:12px;">
+                <div class="flex-between text-xs" style="margin-bottom:5px;">
+                  <span id="ondevice-progress-label">Downloading...</span>
+                  <button type="button" class="btn btn-danger btn-sm" id="btn-cancel-dl" style="min-height:26px;padding:2px 8px;">Cancel</button>
+                </div>
+                <div class="progress-track"><div class="progress-fill" id="ondevice-progress-bar" style="width:0%"></div></div>
+              </div>
+              <div id="ondevice-installed" class="entry-list" style="margin-bottom:12px;"></div>
+              <div class="text-xs muted" style="font-weight:700;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:8px;">Recommended Downloads</div>
+              <div id="ondevice-catalog" class="entry-list"></div>
+              <div class="row-actions mt-3">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-import-gguf">Import .gguf file</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-unload-gguf" style="display:none;">Unload from RAM</button>
+              </div>
+            </div>
+
             <div class="card">
               <h2 class="card-title">LLM Backend</h2>
-              <p class="card-desc">When running via <code>advik_server.py</code> on your laptop, use <code>/llm/v1</code> so Android never hits CORS errors.</p>
+              <p class="card-desc">Use the built-in phone model, or connect to Ollama / LM Studio on your laptop or Mac.</p>
               <div class="form-grid">
                 <div class="field">
                   <label for="set-mode">Engine Mode</label>
                   <select id="set-mode">
-                    <option value="auto">Auto (Local LLM when reachable, else Offline Builder)</option>
-                    <option value="local">Local LLM Only (Ollama / LM Studio / llama.cpp)</option>
+                    <option value="auto">Auto (On-Device → Laptop LLM → Offline Builder)</option>
+                    <option value="ondevice">On-Device Only (Built-in llama.cpp on this phone)</option>
+                    <option value="local">Laptop / Mac Server (Ollama / LM Studio / llama.cpp)</option>
                     <option value="offline">Offline Heuristic Builder (Zero setup demo)</option>
                   </select>
                 </div>

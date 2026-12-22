@@ -1171,6 +1171,225 @@ Rules:
     if (el) el.remove();
   }
 
+  const ONDEVICE_CATALOG = [
+    {
+      name: 'qwen2.5-1.5b-instruct-q4_k_m.gguf',
+      title: 'Qwen 2.5 1.5B Instruct (Q4_K_M)',
+      sizeLabel: '1.04 GB · 6 GB+ RAM',
+      desc: 'Fast, balanced, great starter model for most Android phones.',
+      url: 'https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf'
+    },
+    {
+      name: 'qwen2.5-3b-instruct-q4_k_m.gguf',
+      title: 'Qwen 2.5 3B Instruct (Q4_K_M)',
+      sizeLabel: '1.96 GB · 8 GB+ RAM',
+      desc: 'Strongest capability-building JSON quality on mobile.',
+      url: 'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf'
+    },
+    {
+      name: 'SmolLM2-1.7B-Instruct-Q4_K_M.gguf',
+      title: 'SmolLM2 1.7B Instruct (Q4_K_M)',
+      sizeLabel: '0.98 GB · 6 GB+ RAM',
+      desc: 'Lightweight and snappy offline assistant.',
+      url: 'https://huggingface.co/bartowski/SmolLM2-1.7B-Instruct-GGUF/resolve/main/SmolLM2-1.7B-Instruct-Q4_K_M.gguf'
+    }
+  ];
+
+  const hasOnDeviceEngine = () =>
+    typeof window !== 'undefined' &&
+    window.AdvikNative &&
+    typeof window.AdvikNative.hasOnDeviceEngine === 'function' &&
+    Boolean(window.AdvikNative.hasOnDeviceEngine());
+
+  function getActiveOnDeviceModel() {
+    if (!hasOnDeviceEngine()) return '';
+    try { return window.AdvikNative.getActiveLocalModel() || ''; } catch { return ''; }
+  }
+
+  function listOnDeviceModels() {
+    if (!hasOnDeviceEngine()) return [];
+    try { return JSON.parse(window.AdvikNative.listLocalModels() || '[]'); } catch { return []; }
+  }
+
+  function nativeCallPromise(invokeFn, timeoutMs = 120000) {
+    return new Promise((resolve, reject) => {
+      const reqId = `nat_${++_nativeReqSeq}_${Date.now()}`;
+      const timer = setTimeout(() => {
+        _pendingNativeReqs.delete(reqId);
+        reject(new Error('On-device request timed out'));
+      }, timeoutMs);
+      _pendingNativeReqs.set(reqId, { resolve, reject, timer });
+      try {
+        invokeFn(reqId);
+      } catch (err) {
+        _pendingNativeReqs.delete(reqId);
+        clearTimeout(timer);
+        reject(err);
+      }
+    });
+  }
+
+  async function callOnDeviceLLM(userText) {
+    if (!hasOnDeviceEngine()) throw new Error('On-device engine not available');
+    let active = getActiveOnDeviceModel();
+    if (!active) {
+      const installed = listOnDeviceModels();
+      if (!installed.length) throw new Error('No on-device model downloaded yet');
+      await loadOnDeviceModelUI(installed[0].name, true);
+      active = getActiveOnDeviceModel();
+      if (!active) throw new Error('Failed to load on-device model');
+    }
+
+    const recentMsgs = state.messages
+      .slice(-8)
+      .filter((m) => m.role === 'user' || m.role === 'assistant')
+      .map((m) => ({ role: m.role, content: m.content }));
+    recentMsgs.push({ role: 'user', content: userText });
+
+    const res = await nativeCallPromise(
+      (reqId) => window.AdvikNative.localGenerate(reqId, buildSystemPrompt(), JSON.stringify(recentMsgs), 420, 0.35),
+      180000
+    );
+    if (!res.ok) throw new Error(res.error || 'On-device inference failed');
+    const data = await res.json();
+    const rawReply = data.text || '';
+    const parsed = extractAdvikActions(rawReply);
+
+    state.llmStatus = { ...state.llmStatus, state: 'connected', label: `📱 ${active.replace(/\.gguf$/i, '').slice(0, 18)}` };
+    updateStatusUI();
+
+    return {
+      reply: parsed.cleanText || (parsed.actions.length ? 'Updated your capabilities.' : rawReply),
+      actions: parsed.actions,
+      source: `On-device (${active})`
+    };
+  }
+
+  async function loadOnDeviceModelUI(fileName, quiet = false) {
+    if (!quiet) showToast(`Loading ${fileName}...`);
+    const res = await nativeCallPromise((reqId) => window.AdvikNative.loadLocalModel(reqId, fileName, 2048), 90000);
+    if (!res.ok) {
+      if (!quiet) showToast(`Load failed: ${res.error || 'unknown error'}`);
+      throw new Error(res.error || 'Failed to load model');
+    }
+    state.settings.onDeviceModel = fileName;
+    saveState();
+    state.llmStatus = { ...state.llmStatus, state: 'connected', label: `📱 ${fileName.replace(/\.gguf$/i, '').slice(0, 18)}` };
+    updateStatusUI();
+    renderOnDeviceManager();
+    if (!quiet) showToast(`Ready on-device: ${fileName}`);
+  }
+
+  function formatBytes(b) {
+    if (!Number.isFinite(b) || b <= 0) return '—';
+    if (b >= 1e9) return `${(b / 1e9).toFixed(2)} GB`;
+    if (b >= 1e6) return `${(b / 1e6).toFixed(1)} MB`;
+    return `${Math.round(b / 1e3)} KB`;
+  }
+
+  function renderOnDeviceManager() {
+    const card = $('#ondevice-card');
+    if (!card) return;
+    if (!hasOnDeviceEngine()) {
+      card.style.display = 'none';
+      return;
+    }
+    card.style.display = '';
+    const installed = listOnDeviceModels();
+    const active = getActiveOnDeviceModel();
+    const badge = $('#ondevice-badge');
+    const unloadBtn = $('#btn-unload-gguf');
+    if (active) {
+      badge.textContent = `Loaded: ${active.replace(/\.gguf$/i, '').slice(0, 20)}`;
+      badge.className = 'cap-badge';
+      if (unloadBtn) unloadBtn.style.display = '';
+    } else {
+      badge.textContent = installed.length ? 'Downloaded (not loaded)' : 'No model downloaded';
+      badge.className = 'cap-badge accent';
+      if (unloadBtn) unloadBtn.style.display = 'none';
+    }
+
+    const instEl = $('#ondevice-installed');
+    instEl.innerHTML = '';
+    if (installed.length) {
+      installed.forEach((m) => {
+        const isActive = m.name === active;
+        const row = document.createElement('div');
+        row.className = 'entry-item';
+        row.innerHTML = `
+          <div class="entry-body">
+            <div class="entry-primary">${escapeHtml(m.name)}</div>
+            <div class="entry-secondary">${formatBytes(m.sizeBytes)}${isActive ? ' · Active in RAM' : ''}</div>
+          </div>
+          <div class="row-actions">
+            ${isActive ? '' : `<button type="button" class="btn btn-primary btn-sm" data-load>Load</button>`}
+            <button type="button" class="btn btn-danger btn-sm" data-del>Delete</button>
+          </div>`;
+        const lb = row.querySelector('[data-load]');
+        if (lb) lb.onclick = () => loadOnDeviceModelUI(m.name).catch(() => {});
+        row.querySelector('[data-del]').onclick = () => {
+          window.AdvikNative.deleteModel(m.name);
+          if (state.settings.onDeviceModel === m.name) { state.settings.onDeviceModel = ''; saveState(); }
+          renderOnDeviceManager();
+          updateStatusUI();
+          showToast('Model deleted');
+        };
+        instEl.appendChild(row);
+      });
+    }
+
+    const catEl = $('#ondevice-catalog');
+    catEl.innerHTML = '';
+    const installedNames = new Set(installed.map((x) => x.name));
+    ONDEVICE_CATALOG.forEach((item) => {
+      const done = installedNames.has(item.name);
+      const row = document.createElement('div');
+      row.className = 'entry-item';
+      row.innerHTML = `
+        <div class="entry-body">
+          <div class="entry-primary">${escapeHtml(item.title)}</div>
+          <div class="entry-secondary">${escapeHtml(item.sizeLabel)} · ${escapeHtml(item.desc)}</div>
+        </div>
+        <button type="button" class="btn ${done ? 'btn-secondary' : 'btn-primary'} btn-sm" ${done ? 'disabled' : ''}>${done ? 'Installed' : 'Download'}</button>`;
+      const btn = row.querySelector('button');
+      if (!done) {
+        btn.onclick = () => {
+          $('#ondevice-progress-wrap').style.display = '';
+          $('#ondevice-progress-label').textContent = `Starting ${item.title}...`;
+          $('#ondevice-progress-bar').style.width = '2%';
+          window.AdvikNative.downloadModel(item.url, item.name);
+        };
+      }
+      catEl.appendChild(row);
+    });
+  }
+
+  if (typeof window !== 'undefined') {
+    window.__advikModelEvent = (ev) => {
+      if (!ev) return;
+      const wrap = $('#ondevice-progress-wrap');
+      const label = $('#ondevice-progress-label');
+      const bar = $('#ondevice-progress-bar');
+      if (ev.type === 'progress') {
+        if (wrap) wrap.style.display = '';
+        const pct = ev.percent >= 0 ? ev.percent : 0;
+        if (bar) bar.style.width = `${pct}%`;
+        if (label) label.textContent = `Downloading ${ev.name}: ${formatBytes(ev.downloaded)}${ev.total > 0 ? ' / ' + formatBytes(ev.total) : ''} (${pct}%)`;
+      } else if (ev.type === 'done') {
+        if (wrap) wrap.style.display = 'none';
+        showToast(`Downloaded ${ev.name}! Loading...`);
+        renderOnDeviceManager();
+        loadOnDeviceModelUI(ev.name).catch(() => {});
+      } else if (ev.type === 'cancelled') {
+        if (wrap) wrap.style.display = 'none';
+        showToast('Download cancelled');
+      } else if (ev.type === 'error') {
+        if (wrap) wrap.style.display = 'none';
+        showToast(`Model error: ${ev.error || 'failed'}`);
+      }
+    };
+  }
+
   async function sendMessage(rawText) {
     const text = String(rawText || '').trim();
     if (!text) return;
@@ -1189,23 +1408,43 @@ Rules:
     let sourceLabel = 'Offline Builder';
 
     try {
-      const tryLocal = state.settings.mode === 'local' || (state.settings.mode === 'auto' && normalizeBaseUrl(state.settings.endpoint));
-      if (tryLocal) {
+      const mode = state.settings.mode;
+      const hasInstalledOnDevice = hasOnDeviceEngine() && (Boolean(getActiveOnDeviceModel()) || listOnDeviceModels().length > 0);
+      const tryOnDevice = mode === 'ondevice' || (mode === 'auto' && hasInstalledOnDevice);
+      const tryLaptop = mode === 'local' || (mode === 'auto' && !tryOnDevice && normalizeBaseUrl(state.settings.endpoint));
+
+      if (tryOnDevice) {
+        try {
+          result = await callOnDeviceLLM(text);
+          sourceLabel = result.source || 'On-Device LLM';
+        } catch (err) {
+          if (mode === 'ondevice') {
+            result = {
+              reply: `On-device model isn't ready yet (${err.message}).\n\nOpen **Settings → On-Device Models**, download a model once (like **Qwen 2.5 1.5B**), and Advik will run completely offline on your phone.`,
+              actions: []
+            };
+            sourceLabel = 'On-device setup needed';
+          } else {
+            result = runOfflineAgent(text);
+            sourceLabel = 'Offline Builder (on-device unavailable)';
+          }
+        }
+      } else if (tryLaptop) {
         try {
           result = await callLocalLLM(text);
           sourceLabel = result.source || 'Local LLM';
         } catch (err) {
           state.llmStatus = { ...state.llmStatus, state: 'error', label: 'Offline Fallback' };
           updateStatusUI();
-          if (state.settings.mode === 'local') {
+          if (mode === 'local') {
             result = {
-              reply: `Couldn't reach your local LLM at \`${state.settings.endpoint}\` (${err.message}).\n\nMake sure Ollama/LM Studio and \`advik_server.py\` are running on your laptop, or switch to **Auto / Offline Builder** in Settings.`,
+              reply: `Couldn't reach your local LLM at \`${state.settings.endpoint}\` (${err.message}).\n\nMake sure Ollama/LM Studio is running on your laptop/Mac, or download an **On-Device Model** in Settings.`,
               actions: []
             };
             sourceLabel = 'Connection error';
           } else {
             result = runOfflineAgent(text);
-            sourceLabel = 'Offline Builder (local LLM unreachable)';
+            sourceLabel = 'Offline Builder (no LLM connected)';
           }
         }
       } else {
@@ -1818,6 +2057,7 @@ Rules:
     $('#set-currency').value = state.settings.currency;
     $('#set-memory').value = state.settings.memory;
     $('#set-theme').value = state.settings.theme;
+    renderOnDeviceManager();
   }
 
   function saveSettingsFromForm() {
@@ -2049,6 +2289,39 @@ Rules:
       }
       return false;
     };
+
+    // On-device model manager controls
+    if ($('#btn-import-gguf')) {
+      $('#btn-import-gguf').onclick = () => {
+        if (hasOnDeviceEngine()) window.AdvikNative.importLocalModel();
+      };
+    }
+    if ($('#btn-unload-gguf')) {
+      $('#btn-unload-gguf').onclick = () => {
+        if (hasOnDeviceEngine()) {
+          window.AdvikNative.unloadLocalModel();
+          state.llmStatus = { ...state.llmStatus, state: 'offline', label: 'Offline Builder' };
+          setTimeout(() => { renderOnDeviceManager(); updateStatusUI(); }, 200);
+          showToast('Model unloaded from RAM');
+        }
+      };
+    }
+    if ($('#btn-cancel-dl')) {
+      $('#btn-cancel-dl').onclick = () => {
+        if (hasOnDeviceEngine()) window.AdvikNative.cancelDownload();
+      };
+    }
+
+    // Auto-load saved on-device model on startup when inside standalone APK
+    if (hasOnDeviceEngine() && state.settings.mode !== 'offline' && state.settings.mode !== 'local') {
+      const installed = listOnDeviceModels();
+      const target = state.settings.onDeviceModel && installed.some((m) => m.name === state.settings.onDeviceModel)
+        ? state.settings.onDeviceModel
+        : (installed[0]?.name || '');
+      if (target) {
+        loadOnDeviceModelUI(target, true).catch(() => {});
+      }
+    }
 
     // Background silent probe for Advik proxy when in auto mode
     if (state.settings.mode !== 'offline' && state.settings.endpoint.startsWith('/') && !isAndroidApk()) {
