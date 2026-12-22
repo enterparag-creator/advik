@@ -6,9 +6,9 @@
 
 ## Downloads
 
-Grab the pre-built release from the **[Releases](../../releases/latest)** page (or from `dist/`):
-- **`Advik.apk`** — 54 KB signed Android APK (Android 7.0+ / `minSdk 24`, `targetSdk 34`) with a native zero-CORS HTTP bridge, Share sheet backup export, file picker import, voice input, vibration, and hardware Back navigation.
-- **`advik.zip`** — Standalone web PWA + laptop proxy server bundle.
+Download directly from GitHub (or the **[v1.0.0 Release](https://github.com/enterparag-creator/advik/releases/tag/v1.0.0)**):
+- **[`Advik.apk`](https://github.com/enterparag-creator/advik/raw/main/dist/Advik.apk)** — 54 KB signed Android APK (Android 7.0+ / `minSdk 24`, `targetSdk 34`) with a native zero-CORS HTTP bridge, Share sheet backup export, file picker import, voice input, vibration, and hardware Back navigation.
+- **[`advik.zip`](https://github.com/enterparag-creator/advik/raw/main/dist/advik.zip)** — Standalone web PWA + laptop proxy server bundle.
 
 ---
 
